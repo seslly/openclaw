@@ -31,6 +31,7 @@ import { deliverSessionMaintenanceWarning } from "../../infra/session-maintenanc
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { getGlobalHookRunner } from "../../plugins/hook-runner-global.js";
 import { normalizeMainKey } from "../../routing/session-key.js";
+import { parseSessionLabel } from "../../sessions/session-label.js";
 import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
 import { normalizeSessionDeliveryFields } from "../../utils/delivery-context.js";
 import {
@@ -84,6 +85,26 @@ function resolveLastChannelRaw(params: {
     }
   }
   return resolved;
+}
+
+function resolveDefaultSessionLabel(params: {
+  sessionKey: string;
+  labelsMap?: Record<string, string>;
+}): string | undefined {
+  const labelsMap = params.labelsMap;
+  if (!labelsMap) {
+    return undefined;
+  }
+  for (const [pattern, label] of Object.entries(labelsMap)) {
+    if (!pattern || !params.sessionKey.includes(pattern)) {
+      continue;
+    }
+    const parsed = parseSessionLabel(label);
+    if (parsed.ok) {
+      return parsed.label;
+    }
+  }
+  return undefined;
 }
 
 export type SessionInitResult = {
@@ -259,6 +280,10 @@ export async function initSessionState(params: {
   sessionKey = resolveSessionKey(sessionScope, sessionCtxForState, mainKey);
   const entry = sessionStore[sessionKey];
   const previousSessionEntry = resetTriggered && entry ? { ...entry } : undefined;
+  const defaultSessionLabel = resolveDefaultSessionLabel({
+    sessionKey,
+    labelsMap: sessionCfg?.labels,
+  });
   const now = Date.now();
   const isThread = resolveThreadFlag({
     sessionKey,
@@ -355,7 +380,7 @@ export async function initSessionState(params: {
     responseUsage: baseEntry?.responseUsage,
     modelOverride: persistedModelOverride ?? baseEntry?.modelOverride,
     providerOverride: persistedProviderOverride ?? baseEntry?.providerOverride,
-    label: persistedLabel ?? baseEntry?.label,
+    label: persistedLabel ?? baseEntry?.label ?? defaultSessionLabel,
     sendPolicy: baseEntry?.sendPolicy,
     queueMode: baseEntry?.queueMode,
     queueDebounceMs: baseEntry?.queueDebounceMs,

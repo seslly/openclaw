@@ -1032,6 +1032,81 @@ describe("initSessionState preserves behavior overrides across /new and /reset",
     expect(result.sessionEntry.label).toBe("telegram-priority");
   });
 
+  it("applies default session label from session.labels on a new session", async () => {
+    const storePath = await createStorePath("openclaw-default-label-new-");
+    const sessionKey = "agent:main:telegram:dm:user-default-label";
+
+    const cfg = {
+      session: {
+        store: storePath,
+        labels: {
+          "telegram:dm:user-default-label": "priority-user",
+        },
+      },
+    } as OpenClawConfig;
+
+    const result = await initSessionState({
+      ctx: {
+        Body: "hello",
+        RawBody: "hello",
+        CommandBody: "hello",
+        From: "user-default-label",
+        To: "bot",
+        ChatType: "direct",
+        SessionKey: sessionKey,
+        Provider: "telegram",
+        Surface: "telegram",
+      },
+      cfg,
+      commandAuthorized: true,
+    });
+
+    expect(result.isNewSession).toBe(true);
+    expect(result.resetTriggered).toBe(false);
+    expect(result.sessionEntry.label).toBe("priority-user");
+  });
+
+  it("applies default session label on /new reset when previous session had no label", async () => {
+    const storePath = await createStorePath("openclaw-default-label-reset-");
+    const sessionKey = "agent:main:whatsapp:group:120363999@g.us";
+    const existingSessionId = "existing-session-no-label";
+    await seedSessionStoreWithOverrides({
+      storePath,
+      sessionKey,
+      sessionId: existingSessionId,
+      overrides: {},
+    });
+
+    const cfg = {
+      session: {
+        store: storePath,
+        labels: {
+          "whatsapp:group": "my-team",
+        },
+      },
+    } as OpenClawConfig;
+
+    const result = await initSessionState({
+      ctx: {
+        Body: "/new",
+        RawBody: "/new",
+        CommandBody: "/new",
+        From: "user-reset-default",
+        To: "bot",
+        ChatType: "group",
+        SessionKey: sessionKey,
+        Provider: "whatsapp",
+        Surface: "whatsapp",
+      },
+      cfg,
+      commandAuthorized: true,
+    });
+
+    expect(result.isNewSession).toBe(true);
+    expect(result.resetTriggered).toBe(true);
+    expect(result.sessionEntry.label).toBe("my-team");
+  });
+
   it("/new in a new session does not preserve overrides", async () => {
     const storePath = await createStorePath("openclaw-new-no-preserve-");
     const sessionKey = "agent:main:telegram:dm:user3";

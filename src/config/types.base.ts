@@ -113,6 +113,11 @@ export type SessionConfig = {
   typingIntervalSeconds?: number;
   typingMode?: TypingMode;
   mainKey?: string;
+  /**
+   * Default session labels by session-key substring pattern.
+   * First matching pattern applies when creating/resetting a session.
+   */
+  labels?: Record<string, string>;
   sendPolicy?: SessionSendPolicyConfig;
   agentToAgent?: {
     /** Max ping-pong turns between requester/target (0–5). Default: 5. */
